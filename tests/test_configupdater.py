@@ -1052,6 +1052,34 @@ def test_duplicate_option_error():
         updater.read_string(test10_dup_option)
 
 
+@pytest.mark.parametrize(
+    ("optionxform", "config"),
+    [
+        (str.lower, "[section]\nKey = 1\nkey = 2\n"),
+        (lambda key: key.replace("_", ""), "[section]\nkey = 1\nk_e_y = 2\n"),
+    ],
+    ids=["default", "custom"],
+)
+def test_duplicate_option_error_after_optionxform(optionxform, config):
+    # Like ConfigParser, options are duplicates if their transformed keys are equal
+    match = "option 'key' in section 'section' already exists"
+    parser = ConfigParser()
+    parser.optionxform = optionxform
+    with pytest.raises(DuplicateOptionError, match=match):
+        parser.read_string(config)
+    updater = ConfigUpdater()
+    updater.optionxform = optionxform
+    with pytest.raises(DuplicateOptionError, match=match):
+        updater.read_string(config)
+
+    # Keys that differ after optionxform are distinct options and keep their spelling
+    updater = ConfigUpdater()
+    updater.optionxform = str
+    updater.read_string(config)
+    assert len(updater["section"]) == 2
+    assert str(updater) == config
+
+
 test11_no_values = """
 [section]
 key

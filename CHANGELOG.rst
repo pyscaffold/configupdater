@@ -50,6 +50,12 @@ Version 4.2 (unreleased)
   ``update_file()``. Case-sensitive options can be saved without false duplicate
   errors, and duplicates introduced by custom normalization are rejected
   (follow-up to PR #69), PR #198
+- **Behavior change:** Reading a section with two options whose keys are equal after
+  ``optionxform``, e.g. ``Key`` and ``key`` with the default lowercase
+  transformation, raises ``DuplicateOptionError`` like ``ConfigParser``. Before, only
+  options with the same spelling were duplicates, so such a file was read, but
+  ``write()`` and ``update_file()`` refused to save it. Options keep the spelling of
+  their keys as before
 
 Version 4.1.1
 =============

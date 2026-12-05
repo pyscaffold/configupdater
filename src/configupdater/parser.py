@@ -516,10 +516,12 @@ class Parser:
                         if sectname is None:  # pragma: no cover
                             msg = f"Could not find the section name for {optname}"
                             raise InconsistentStateError(msg, fpname, lineno, line)
-                        if self._strict and (sectname, optname) in elements_added:
-                            args = (sectname, optname, fpname, lineno)
+                        # but find duplicates by the transformed key like ConfigParser
+                        optkey = self.optionxform(optname)
+                        if self._strict and (sectname, optkey) in elements_added:
+                            args = (sectname, optkey, fpname, lineno)
                             raise DuplicateOptionError(*args)
-                        elements_added.add((sectname, optname))
+                        elements_added.add((sectname, optkey))
                         # This check is fine because the OPTCRE cannot
                         # match if it would set optval to None
                         if optval is not None:
