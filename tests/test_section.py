@@ -161,7 +161,7 @@ def test_set_does_not_insert_option_when_multiline_string_is_rejected():
     doc = ConfigUpdater().read_string(original)
     section = doc["section"]
 
-    with pytest.raises(AssignMultilineValueError):
+    with pytest.raises(AssignMultilineValueError, match="multi-line value"):
         section.set("new", "one\ntwo")
 
     assert section.options() == ["existing"]
