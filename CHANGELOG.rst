@@ -45,7 +45,7 @@ Version 4.2 (unreleased)
   create a new option, as assigning it to an existing option already does. Before,
   the string was written as is, which gave an invalid file unless its continuation
   lines were indented. Use ``set(key, lines)`` or ``Option.set_values()`` for a
-  multi-line value
+  multi-line value, PR #202
 
 Version 4.1.1
 =============
