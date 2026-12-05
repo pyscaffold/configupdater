@@ -55,7 +55,8 @@ class AlreadyAttachedError(Exception):
 
 
 class AssignMultilineValueError(Exception):
-    """Raised when a multi-line value is assigned to an option's ``value``.
+    """Raised when a multi-line value is assigned to an option's ``value`` or given
+    to a new option, e.g. with ``section[key] = value``.
 
     Use the option's ``set_values`` or ``append`` method for multi-line values.
     """

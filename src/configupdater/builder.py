@@ -104,7 +104,9 @@ class BlockBuilder:
 
         Args:
             key (str): key of the option
-            value (str or None): value of the option
+            value (str or None): value of the option, a single line. Call
+                :meth:`~configupdater.Option.set_values` on the new option for a
+                multi-line value.
             delimiter (str or None): delimiter between key and value, by default
                 the first of the ``delimiters`` given to
                 :class:`~configupdater.ConfigUpdater`
@@ -113,6 +115,9 @@ class BlockBuilder:
 
         Returns:
             self for chaining
+
+        Raises:
+            AssignMultilineValueError: if ``value`` is a string with several lines
         """
         from .section import Section
 

@@ -1743,6 +1743,39 @@ def test_modify_multiline_value():
     assert str(updater) == dedent(expected)
 
 
+def test_new_option_rejects_multi_line_value():
+    original = "[section]\nexisting = 1"
+    updater = ConfigUpdater()
+    updater.read_string(original)
+    section = updater["section"]
+    existing = section["existing"]
+    match = "multi-line value to <Option 'new'>"
+
+    # Like assigning to an existing option, which raises already
+    with pytest.raises(AssignMultilineValueError, match="<Option 'existing'>"):
+        section["existing"] = "one\ntwo"
+    with pytest.raises(AssignMultilineValueError, match=match):
+        section["new"] = "one\ntwo"
+    # Also with indented lines, which happened to give a valid file
+    with pytest.raises(AssignMultilineValueError, match=match):
+        section["new"] = "\n    one\n    two"
+    with pytest.raises(AssignMultilineValueError, match=match):
+        existing.add_after.option("new", "one\ntwo")
+    with pytest.raises(AssignMultilineValueError, match=match):
+        existing.add_before.option("new", "one\ntwo")
+    with pytest.raises(AssignMultilineValueError, match=match):
+        section.insert_at(0).option("new", "one\ntwo")
+    assert str(updater) == original
+
+    section.set("new", ["one", "two"])
+    assert str(updater) == "[section]\nexisting = 1\nnew =\n    one\n    two\n"
+    parser = ConfigParser()
+    parser.read_string(str(updater))
+    reread = ConfigUpdater()
+    reread.read_string(str(updater))
+    assert reread["section"]["new"].value == parser["section"]["new"] == "\none\ntwo"
+
+
 def test_append_to_multi_line_value():
     cfg = """\
     [metadata]
