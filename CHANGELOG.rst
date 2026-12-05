@@ -40,6 +40,12 @@ Version 4.2 (unreleased)
 - ``set()`` leaves the section unchanged when it rejects the value, e.g. a multi-line
   string, or when iterating over the values raises. Before, it had already added the
   new option without a value and could add a newline to the line before it, PR #197
+- **Behavior change:** ``section[key] = value`` and the builder's ``option(key,
+  value)`` raise ``AssignMultilineValueError`` for a multi-line string also when they
+  create a new option, as assigning it to an existing option already does. Before,
+  the string was written as is, which gave an invalid file unless its continuation
+  lines were indented. Use ``set(key, lines)`` or ``Option.set_values()`` for a
+  multi-line value
 
 Version 4.1.1
 =============

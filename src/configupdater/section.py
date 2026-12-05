@@ -20,10 +20,10 @@ from typing import TYPE_CHECKING, Any, Self, TypeVar, cast, overload
 if TYPE_CHECKING:
     from .document import Document
 
-from .block import Block, Comment, Space
+from .block import AssignMultilineValueError, Block, Comment, Space
 from .builder import BlockBuilder
 from .container import Container
-from .option import Option
+from .option import Option, is_multi_line
 
 T = TypeVar("T")
 
@@ -161,6 +161,14 @@ class Section(Block, Container[Content], MutableMapping[str, Option]):
         :meth:`~configupdater.document.Document.optionxform` to verify if the given
         option already exists inside the section object. A new option keeps the
         given ``key`` as :attr:`~configupdater.Option.raw_key`.
+
+        Unlike :class:`~configparser.ConfigParser`, a string ``value`` must be a
+        single line, for a new option as for an existing one. Pass a list of lines to
+        :meth:`set` or use :meth:`Option.set_values() <configupdater.Option.set_values>`
+        for a multi-line value.
+
+        Raises:
+            AssignMultilineValueError: if ``value`` is a string with several lines
         """
         # First we check for inconsistencies
         given_key = self.document.optionxform(key)
@@ -318,7 +326,14 @@ class Section(Block, Container[Content], MutableMapping[str, Option]):
         Warning:
             This is a low level API, not intended for public use.
             Prefer :meth:`set` or :meth:`__setitem__`.
+
+        Raises:
+            AssignMultilineValueError: if ``value`` is a string with several lines,
+                as when it is assigned to :attr:`Option.value
+                <configupdater.Option.value>`
         """
+        if is_multi_line(value):
+            raise AssignMultilineValueError(Option(key))
         syntax_opts = getattr(self._container, "syntax_options", {})
         if delimiter is None:
             delimiter = next(iter(syntax_opts.get("delimiters", [])), None)
