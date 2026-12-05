@@ -55,7 +55,7 @@ Version 4.2 (unreleased)
   transformation, raises ``DuplicateOptionError`` like ``ConfigParser``. Before, only
   options with the same spelling were duplicates, so such a file was read, but
   ``write()`` and ``update_file()`` refused to save it. Options keep the spelling of
-  their keys as before
+  their keys as before, PR #204
 
 Version 4.1.1
 =============
