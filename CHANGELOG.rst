@@ -37,6 +37,9 @@ Version 4.2 (unreleased)
   replaces the key, so the continuation lines of a multi-line value stay indented
   instead of turning into new options. A renamed option also keeps its delimiter
   spacing, e.g. ``opt=42`` becomes ``new=42`` instead of ``new = 42``, issue #195
+- ``set()`` leaves the section unchanged when it rejects the value, e.g. a multi-line
+  string, or when iterating over the values raises. Before, it had already added the
+  new option without a value and could add a newline to the line before it, PR #197
 
 Version 4.1.1
 =============
