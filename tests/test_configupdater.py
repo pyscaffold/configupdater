@@ -1018,6 +1018,24 @@ def test_inline_comments():
     assert updater["section"]["key"].value == "value"
 
 
+@pytest.mark.parametrize(
+    ("cfg", "inline_comment_prefixes"),
+    [
+        ("  # indented comment\n[section]\nkey = value\n", ("#",)),
+        ("[section]\n  # indented comment\nkey = value\n", ("#",)),
+        ("[section]\nkey = value\n  ; indented comment\nother = 1\n", ("#", ";")),
+        ("[section]\n// inline-only prefix\nkey = value\n", ("//",)),
+    ],
+)
+def test_lines_with_only_an_inline_comment_are_kept(cfg, inline_comment_prefixes):
+    updater = ConfigUpdater(inline_comment_prefixes=inline_comment_prefixes)
+    updater.read_string(cfg)
+    assert str(updater) == cfg
+    parser = ConfigParser(inline_comment_prefixes=inline_comment_prefixes)
+    parser.read_string(cfg)
+    assert updater.to_dict() == {s: dict(parser[s]) for s in parser.sections()}
+
+
 test9_dup_section = """
 [section]
 key = value

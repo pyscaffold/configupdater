@@ -2,6 +2,13 @@
 Changelog
 =========
 
+Version 4.3 (unreleased)
+========================
+
+- Keep lines that hold only an inline comment, such as an indented ``# comment``
+  with ``inline_comment_prefixes=("#",)``, when reading. Before, these lines were
+  dropped, so ``str(updater)`` and ``update_file()`` lost them, PR #206
+
 Version 4.2
 ===========
 
