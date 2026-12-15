@@ -2,6 +2,15 @@
 Changelog
 =========
 
+Version 4.3 (unreleased)
+========================
+
+- With ``allow_no_value=True``, an indented comment after an option without a
+  value is read as a comment, as ConfigParser does. Before, it was read as a
+  continuation of the option, and its ``value`` and ``to_dict()`` raised a
+  ``TypeError``. Another indented line after such an option raises a
+  ``ParsingError`` when reading, as ConfigParser does since Python 3.13, PR #207
+
 Version 4.2
 ===========
 
