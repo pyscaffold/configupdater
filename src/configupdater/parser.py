@@ -453,6 +453,10 @@ class Parser:
                     comment_start = 0
                     self._add_comment(line)  # HOOK
                     break
+            else:
+                # a line holding only an inline comment, e.g. an indented one
+                if comment_start != sys.maxsize and not line[:comment_start].strip():
+                    self._add_comment(line)  # HOOK
             if comment_start == sys.maxsize:
                 comment_start = None
             value = line[:comment_start].strip()
