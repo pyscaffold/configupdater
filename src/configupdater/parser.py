@@ -186,7 +186,7 @@ class Parser:
         self._dict = dict  # no reason to let the user change this
         # keeping _sections to keep code aligned with ConfigParser but
         # _document takes the actual role instead. Only use self._document!
-        self._sections: dict[str, dict[str, list[str]]] = self._dict()
+        self._sections: dict[str, dict[str, list[str] | None]] = self._dict()
         self._delimiters: tuple[str, ...] = tuple(delimiters)
         if delimiters == ("=", ":"):
             self._optcre = self.OPTCRE_NV if allow_no_value else self.OPTCRE
@@ -423,7 +423,7 @@ class Parser:
         """
         self._document = into
         elements_added: set[str | tuple[str, str]] = set()
-        cursect: dict[str, list[str]] | None = None  # None or dict
+        cursect: dict[str, list[str] | None] | None = None  # None or dict
         sectname: str | None = None
         optname: str | None = None
         lineno = 0
@@ -466,7 +466,7 @@ class Parser:
                         and optname
                         and cursect[optname] is not None
                     ):
-                        cursect[optname].append("")  # newlines added at join
+                        cast(list[str], cursect[optname]).append("")  # joined later
                         if line.strip():
                             self._add_option_line(line)  # HOOK
                 else:
@@ -479,8 +479,19 @@ class Parser:
             first_nonspace = self.NONSPACECRE.search(line)
             cur_indent_level = first_nonspace.start() if first_nonspace else 0
             if cursect is not None and optname and cur_indent_level > indent_level:
-                cursect[optname].append(value)
-                self._add_option_line(line)  # HOOK
+                values = cursect[optname]
+                if values is not None:
+                    values.append(value)
+                    self._add_option_line(line)  # HOOK
+                elif (
+                    first_nonspace is not None
+                    and first_nonspace.group(0) in self._comment_prefixes
+                ):
+                    # an indented comment can't continue an option without value
+                    self._add_comment(line)  # HOOK
+                else:
+                    # ConfigParser raises MultilineContinuationError (Python 3.13+)
+                    e = self._handle_error(e, fpname, lineno, line)
             # a section header or option header?
             else:
                 indent_level = cur_indent_level
@@ -529,7 +540,7 @@ class Parser:
                             cursect[optname] = [optval]
                         else:
                             # valueless option handling
-                            cursect[optname] = []  # None in Configparser
+                            cursect[optname] = None
                         self._add_option(optname, vi, optval, line)  # HOOK
                     # handle indented comment
                     elif (

@@ -1092,6 +1092,30 @@ def test_no_value():
     assert updater["section"]["key"].value is None
 
 
+@pytest.mark.parametrize(
+    "cfg",
+    [
+        "[section]\nkey\n    # comment\nother = 1\n",
+        "[section]\nkey\n# comment\n    # comment\n",
+        "[section]\nkey\n\n    ; comment\n",
+    ],
+)
+def test_no_value_followed_by_indented_comment(cfg):
+    parser = ConfigParser(allow_no_value=True)
+    parser.read_string(cfg)
+    updater = ConfigUpdater(allow_no_value=True)
+    updater.read_string(cfg)
+    assert str(updater) == cfg
+    assert updater["section"]["key"].value is None
+    assert updater.to_dict() == {s: dict(parser[s]) for s in parser.sections()}
+
+
+def test_no_value_continued_by_indented_line():
+    updater = ConfigUpdater(allow_no_value=True)
+    with pytest.raises(ParsingError, match=r"\[line +3\]"):
+        updater.read_string("[section]\nkey\n    value\n")
+
+
 def test_eq(setup_cfg_path):
     updater1 = ConfigUpdater()
     updater1.read(setup_cfg_path)
