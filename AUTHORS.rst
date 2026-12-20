@@ -17,3 +17,4 @@ Contributors
 * TohruSu (GitHub)
 * anubhavlal07 (GitHub)
 * fbirds5230 (GitHub)
+* Boulea7 (GitHub)

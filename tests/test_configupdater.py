@@ -2222,3 +2222,50 @@ def test_replacing_section_with_copy_of_another_section_like_configparser():
     assert updater["t"] is original_t
     assert copied.container is updater
     assert updater.validate_format()
+
+
+@pytest.mark.parametrize("ending", ["", "\n", "\r\n"])
+@pytest.mark.parametrize("suffix", ["", "b=keep\n", "# note\n", "\n", "[t]\nc=other\n"])
+def test_replace_option_from_another_file(ending, suffix):
+    source = ConfigUpdater().read_string("[s]\na=new" + ending)
+    target = ConfigUpdater().read_string("[s]\na=old\n" + suffix)
+    replacement = copy.deepcopy(source["s"]["a"])
+    target["s"]["a"] = replacement
+
+    output = StringIO()
+    target.write(output)
+    separator = "\n" if suffix and not ending else ""
+    assert output.getvalue() == "[s]\na=new" + ending + separator + suffix
+    assert str(replacement) == "a=new" + ending
+    parser = ConfigParser()
+    parser.read_string(output.getvalue())
+    assert {s: dict(parser[s]) for s in parser.sections()} == target.to_dict()
+
+
+@pytest.mark.parametrize("replace", [False, True])
+def test_insert_section_from_file_without_trailing_newline(replace):
+    source = ConfigUpdater().read_string("[s]\na=new")
+    target = ConfigUpdater().read_string(
+        ("[s]\na=old\n" if replace else "") + "[t]\nb=2\n"
+    )
+    section = source.pop("s")
+    if replace:
+        target["s"] = section
+    else:
+        target["t"].add_before.section(section)
+
+    output = StringIO()
+    target.write(output)
+    assert output.getvalue() == "[s]\na=new\n[t]\nb=2\n"
+    assert str(section) == "[s]\na=new"
+    parser = ConfigParser()
+    parser.read_string(output.getvalue())
+    assert {s: dict(parser[s]) for s in parser.sections()} == target.to_dict()
+
+
+def test_copy_keeps_inserted_line_ending_and_explicit_blank_line():
+    updater = ConfigUpdater().read_string("[s]\na=1")
+    updater["s"]["a"].add_after.space().option("b", "2")
+    copied = copy.deepcopy(updater)
+    assert isinstance(copied["s"]["a"].next_block, Space)
+    assert str(copied) == "[s]\na=1\n\nb = 2\n"

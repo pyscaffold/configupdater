@@ -130,7 +130,7 @@ class Document(Container[ConfigContent], MutableMapping[str, Section]):
         return (b.name for b in self.iter_blocks() if isinstance(b, Section))
 
     def __str__(self) -> str:
-        return "".join(str(block) for block in self._structure)
+        return self._render_blocks()
 
     def __getitem__(self, key: str) -> Section:
         for section in self.section_blocks():

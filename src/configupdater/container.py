@@ -89,11 +89,32 @@ class Container(Generic[T]):
         idx = min(idx, len(self._structure))
         if idx > 0 and not str(self._structure[idx - 1]).endswith("\n"):
             space = Space(container=self)
+            space._is_line_ending = True
             space.add_line("\n")
             # Every container (document and section) holds `Space` blocks
             self._structure.insert(idx, cast(T, space))
             idx += 1
         return idx
+
+    def _render_blocks(self) -> str:
+        """Separate blocks copied or moved from a file without a final newline."""
+        from .block import Space
+
+        parts: list[str] = []
+        for block in self._structure:
+            text = str(block)
+            if not text:
+                continue
+            # A Space inserted by _ensure_newline_before already ends the
+            # previous line. A blank line from the file must stay blank.
+            if (
+                parts
+                and not parts[-1].endswith("\n")
+                and not (isinstance(block, Space) and block._is_line_ending)
+            ):
+                parts.append("\n")
+            parts.append(text)
+        return "".join(parts)
 
     def iter_blocks(self) -> Iterator[T]:
         """Iterate over all blocks inside container."""
