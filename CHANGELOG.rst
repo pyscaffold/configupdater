@@ -12,6 +12,10 @@ Version 4.3 (unreleased)
   blank line. They were missing from ``Option.value`` and stayed in the document
   when the option was removed. Tabs and trailing spaces around value lines after a
   blank line are stripped as ``ConfigParser`` does, PR #213
+- Keep a copied or moved option or section without a trailing newline separate
+  from the following block. Otherwise the next option or section header could
+  become part of the preceding value when saving (follow-up to issue #126),
+  PR #208
 
 Version 4.2
 ===========
