@@ -2,6 +2,13 @@
 Changelog
 =========
 
+Version 4.3 (unreleased)
+========================
+
+- Keep a copied or moved option or section without a trailing newline separate
+  from the following block. Otherwise the next option or section header could
+  become part of the preceding value when saving (follow-up to issue #126).
+
 Version 4.2
 ===========
 

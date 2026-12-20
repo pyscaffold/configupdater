@@ -206,3 +206,10 @@ class Comment(Block):
 
 class Space(Block):
     """Vertical space block of new lines"""
+
+    _is_line_ending = False
+
+    def _instantiate_copy(self) -> Self:
+        clone = super()._instantiate_copy()
+        clone._is_line_ending = self._is_line_ending
+        return clone
