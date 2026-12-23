@@ -71,6 +71,17 @@ D = TypeVar("D", bound=Document)
 PathLike = str | bytes | os.PathLike[str] | os.PathLike[bytes]
 
 
+def _line_separator(newlines: str | tuple[str, ...] | None) -> str | None:
+    """The single line separator a text stream used, if it used only one.
+
+    ``io.TextIOWrapper.newlines`` reports a string for a file with a single kind of
+    line separator, a tuple for a file that mixes several and ``None`` for a file
+    without any. Only an unambiguous separator is worth preserving, the callers fall
+    back to the platform default otherwise.
+    """
+    return newlines if isinstance(newlines, str) else None
+
+
 class InconsistentStateError(Exception):  # pragma: no cover (not expected to happen)
     """Internal parser error, some of the parsing algorithm's assumptions were
     violated, and the internal state machine ended up in an unpredicted state.
@@ -181,6 +192,7 @@ class Parser:
         self._fpname = "<???>"
 
         self._filename: str | bytes | None = None
+        self._newline: str | None = None
         self._space_around_delimiters: bool = space_around_delimiters
 
         self._dict = dict  # no reason to let the user change this
@@ -223,6 +235,13 @@ class Parser:
     def syntax_options(self) -> Mapping[str, Any]:
         return ReadOnlyMapping(self._get_args())
 
+    @property
+    def newline(self) -> str | None:
+        """Line separator used by the last read file, ``None`` if it had none or mixed
+        several.
+        """
+        return self._newline
+
     @overload
     def read(self, filename: PathLike, encoding: str | None = None) -> Document: ...
 
@@ -252,6 +271,7 @@ class Parser:
         encoding = io.text_encoding(encoding)
         with open(filename, encoding=encoding) as fp:
             self._read(fp, str(filename), document)
+            self._newline = _line_separator(fp.newlines)
         self._filename = os.path.abspath(filename)
         return document
 
@@ -293,6 +313,7 @@ class Parser:
             except AttributeError:
                 source = "<???>"
         self._read(f, source, document)
+        self._newline = _line_separator(getattr(f, "newlines", None))
         return document
 
     @overload
