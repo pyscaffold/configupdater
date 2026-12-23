@@ -229,6 +229,98 @@ def test_update_file_after_read_string_keeps_file_and_encoding(tmp_path):
     assert file.read_text(encoding="utf-16") == NON_ASCII_UPDATED
 
 
+# The line separator of the file is not part of the document, which is always LF, so
+# these tests compare the bytes on disk instead of the text of the updater.
+@pytest.mark.parametrize("newline", ["\n", "\r\n"])
+def test_update_file_keeps_line_separator_of_read(tmp_path, newline):
+    file = tmp_path / "file.cfg"
+    original = NON_ASCII_CFG.replace("\n", newline)
+    updated = NON_ASCII_UPDATED.replace("\n", newline)
+    file.write_bytes(original.encode("utf-8"))
+    updater = ConfigUpdater().read(file, encoding="utf-8")
+    assert str(updater) == NON_ASCII_CFG  # the document itself is not affected
+
+    updater.update_file()  # an update without changes leaves the file alone
+    assert file.read_bytes() == original.encode("utf-8")
+
+    updater["metadata"]["description"] = "Gr\u00fc\u00df Gott, se\u00f1or?"
+    updater.update_file()
+    assert file.read_bytes() == updated.encode("utf-8")
+
+    clone = copy.deepcopy(updater)
+    file.write_bytes(original.encode("utf-8"))
+    clone.update_file()
+    assert file.read_bytes() == updated.encode("utf-8")
+
+
+@pytest.mark.parametrize("newline", ["\n", "\r\n"])
+def test_update_file_keeps_line_separator_of_read_file(tmp_path, newline):
+    file = tmp_path / "file.cfg"
+    original = NON_ASCII_CFG.replace("\n", newline)
+    updated = NON_ASCII_UPDATED.replace("\n", newline)
+    file.write_bytes(original.encode("utf-8"))
+    with open(file, encoding="utf-8") as fp:
+        updater = ConfigUpdater().read_file(fp)
+    updater["metadata"]["description"] = "Gr\u00fc\u00df Gott, se\u00f1or?"
+    updater.update_file()
+    assert file.read_bytes() == updated.encode("utf-8")
+
+
+@pytest.mark.parametrize("newline", ["\n", "\r\n"])
+def test_update_file_after_read_string_keeps_line_separator(tmp_path, newline):
+    file = tmp_path / "file.cfg"
+    file.write_bytes(NON_ASCII_CFG.replace("\n", newline).encode("utf-8"))
+    updater = ConfigUpdater().read(file, encoding="utf-8")
+    updater.read_string(NON_ASCII_UPDATED.replace("\n", newline))
+    updater.update_file()
+    assert file.read_bytes() == NON_ASCII_UPDATED.replace("\n", newline).encode()
+
+
+@pytest.mark.parametrize("newline", ["\n", "\r\n"])
+def test_update_file_after_read_file_without_translation(tmp_path, newline):
+    """A stream opened with ``newline=""`` hands the parser the lines as they are."""
+    file = tmp_path / "file.cfg"
+    original = NON_ASCII_CFG.replace("\n", newline)
+    updated = NON_ASCII_UPDATED.replace("\n", newline)
+    file.write_bytes(original.encode("utf-8"))
+    with open(file, encoding="utf-8", newline="") as fp:
+        updater = ConfigUpdater().read_file(fp)
+    assert str(updater) == original  # the document keeps the lines it was given
+
+    updater.update_file()  # and they are not doubled on the way out
+    assert file.read_bytes() == original.encode("utf-8")
+
+    updater["metadata"]["description"] = "Gr\u00fc\u00df Gott, se\u00f1or?"
+    updater.update_file()
+    assert file.read_bytes() == updated.encode("utf-8")
+
+
+def test_update_file_normalizes_a_carriage_return_in_a_value(tmp_path):
+    file = tmp_path / "file.cfg"
+    file.write_bytes(b"[s]\r\no = v\r\n")
+    updater = ConfigUpdater().read(file, encoding="utf-8")
+    updater["s"]["o"] = "x\r"  # a bare CR is not a multi-line value
+    updater.update_file()
+    assert file.read_bytes() == b"[s]\r\no = x\r\n"
+
+
+def test_update_file_without_line_separator_keeps_the_file(tmp_path):
+    file = tmp_path / "file.cfg"
+    file.write_bytes(b"[section]")
+    updater = ConfigUpdater().read(file, encoding="utf-8")
+    updater.update_file()
+    assert file.read_bytes() == b"[section]"
+
+
+def test_update_file_with_mixed_line_separators_uses_platform_default(tmp_path):
+    file = tmp_path / "file.cfg"
+    file.write_bytes(b"[section]\r\nkey = value\n")
+    updater = ConfigUpdater().read(file, encoding="utf-8")
+    updater.update_file()
+    expected = f"[section]{os.linesep}key = value{os.linesep}"
+    assert file.read_bytes() == expected.encode("utf-8")
+
+
 @pytest.mark.parametrize("encoding", ["ascii", "latin-1"])
 @pytest.mark.parametrize("read_method", ["read", "read_file"])
 @pytest.mark.parametrize("validate", [False, True])
