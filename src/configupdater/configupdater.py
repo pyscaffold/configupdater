@@ -102,6 +102,7 @@ class ConfigUpdater(Document):
         self._syntax_options = ReadOnlyMapping(self._parser_opts)
         self._filename: PathLike | None = None
         self._encoding: str | None = None
+        self._newline: str | None = None
         super().__init__()
 
     def _instantiate_copy(self) -> Self:
@@ -110,6 +111,7 @@ class ConfigUpdater(Document):
         clone.optionxform = self.optionxform  # type: ignore[method-assign]
         clone._filename = self._filename
         clone._encoding = self._encoding
+        clone._newline = self._newline
         return clone
 
     def _parser(self, **kwargs: Any) -> Parser:
@@ -123,8 +125,9 @@ class ConfigUpdater(Document):
     def read(self, filename: PathLike, encoding: str | None = None) -> Self:
         """Read and parse a filename.
 
-        ``filename`` and ``encoding`` are remembered, so that :meth:`update_file`
-        writes the file back with the encoding it was read with.
+        ``filename``, ``encoding`` and the line separator of the file are remembered,
+        so that :meth:`update_file` writes the file back with the encoding and the line
+        separator it was read with.
 
         Args:
             filename (str): path to file
@@ -135,7 +138,10 @@ class ConfigUpdater(Document):
         self.clear()
         self._filename = filename
         self._encoding = encoding
-        return self._parser().read(filename, encoding=encoding, into=self)
+        parser = self._parser()
+        parser.read(filename, encoding=encoding, into=self)
+        self._newline = parser.newline
+        return self
 
     def read_file(self, f: Iterable[str], source: str | None = None) -> Self:
         """Like read() but the argument must be a file-like object.
@@ -147,8 +153,9 @@ class ConfigUpdater(Document):
 
         If ``f`` has a ``name`` attribute, like a file opened with :func:`open`,
         :meth:`update_file` writes to this file using ``f.encoding`` (the default
-        encoding if ``f`` has none). Otherwise, the file and encoding of a previous
-        ``read*`` call are kept for :meth:`update_file`.
+        encoding if ``f`` has none) and the line separator it read. Otherwise, the
+        file, encoding and line separator of a previous ``read*`` call are kept for
+        :meth:`update_file`.
 
         Args:
             f: file-like object
@@ -158,13 +165,17 @@ class ConfigUpdater(Document):
         if hasattr(f, "name"):
             self._filename = f.name
             self._encoding = getattr(f, "encoding", None)
-        return self._parser().read_file(f, source, self)
+        parser = self._parser()
+        parser.read_file(f, source, self)
+        if hasattr(f, "name"):
+            self._newline = parser.newline
+        return self
 
     def read_string(self, string: str, source: str = "<string>") -> Self:
         """Read configuration from a given string.
 
-        The file and encoding of a previous ``read*`` call are kept for
-        :meth:`update_file`.
+        The file, encoding and line separator of a previous ``read*`` call are kept
+        for :meth:`update_file`.
 
         Args:
             string (str): string containing a configuration
@@ -177,20 +188,37 @@ class ConfigUpdater(Document):
         # TODO: For Python>=3.8 instead of TextIO we can define a Writeable protocol
         """Write a .cfg/.ini-format representation of the configuration state.
 
+        The text is written with LF line endings, like :meth:`ConfigParser.write`, and
+        the file object decides how the lines end, see :meth:`update_file`.
+
         Args:
             fp (file-like object): open file handle
             validate (bool): validate format before writing
         """
         if validate:
             self.validate_format()
-        fp.write(str(self))
+        fp.write(self._serialize())
+
+    def _serialize(self) -> str:
+        """The configuration as text with LF line endings.
+
+        The document is LF-only, except for text that reached it as it was: a stream
+        opened with ``newline=""``, a string given to :meth:`read_string` and a value
+        ending in ``"\r"`` all keep their carriage returns. Writing them with a line
+        separator that is not LF would double those carriage returns, so they are
+        normalised to LF first.
+        """
+        return str(self).replace("\r\n", "\n").replace("\r", "\n")
 
     def update_file(self, validate: bool = True) -> Self:
         """Update the read-in configuration file.
 
-        The file is written with the encoding it was read with, see :meth:`read` and
-        :meth:`read_file`. Serialization and encoding finish before the file is opened
-        for writing, so an encoding error leaves the original file untouched.
+        The file is written with the encoding and the line separator it was read with,
+        see :meth:`read` and :meth:`read_file`, so the lines that were not changed keep
+        their line endings. A file without a line separator, or with mixed separators,
+        is written with the platform default (``os.linesep``). Serialization and
+        encoding finish before the file is opened for writing, so an encoding error
+        leaves the original file untouched.
 
         Args:
             validate (bool): validate format before writing
@@ -202,7 +230,9 @@ class ConfigUpdater(Document):
         encoding = io.text_encoding(self._encoding)
         with (
             io.BytesIO() as buffer,
-            io.TextIOWrapper(buffer, encoding=encoding) as stream,
+            io.TextIOWrapper(
+                buffer, encoding=encoding, newline=self._newline
+            ) as stream,
         ):
             self.write(stream, validate=False)
             stream.flush()
