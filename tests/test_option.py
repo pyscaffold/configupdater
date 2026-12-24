@@ -260,16 +260,12 @@ def test_parsed_option_keeps_parser_spaces_when_copied():
 
 def test_updating_option_preserves_inline_comment():
     src = (
-        "[server]\n"
-        "port = 8080 ; local development\n"
-        "host = localhost ; do not change\n"
+        "[server]\nport = 8080 ; local development\nhost = localhost ; do not change\n"
     )
     cfg = ConfigUpdater(inline_comment_prefixes=(";",)).read_string(src)
     cfg["server"]["port"].value = "9090"
     assert str(cfg) == (
-        "[server]\n"
-        "port = 9090 ; local development\n"
-        "host = localhost ; do not change\n"
+        "[server]\nport = 9090 ; local development\nhost = localhost ; do not change\n"
     )
     parser = ConfigParser(inline_comment_prefixes=(";",))
     parser.read_string(str(cfg))
