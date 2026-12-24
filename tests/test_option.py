@@ -256,3 +256,58 @@ def test_parsed_option_keeps_parser_spaces_when_copied():
     cfg["section"]["key"].value = "2"
     assert str(cfg) == "[section]\nkey=2\n"
     assert str(doc) == "[section]\nkey=1\n"
+
+
+def test_updating_option_preserves_inline_comment():
+    src = (
+        "[server]\n"
+        "port = 8080 ; local development\n"
+        "host = localhost ; do not change\n"
+    )
+    cfg = ConfigUpdater(inline_comment_prefixes=(";",)).read_string(src)
+    cfg["server"]["port"].value = "9090"
+    assert str(cfg) == (
+        "[server]\n"
+        "port = 9090 ; local development\n"
+        "host = localhost ; do not change\n"
+    )
+    parser = ConfigParser(inline_comment_prefixes=(";",))
+    parser.read_string(str(cfg))
+    assert parser["server"]["port"] == "9090"
+    assert parser["server"]["host"] == "localhost"
+
+
+def test_updating_option_preserves_inline_comment_spacing_and_edge_cases():
+    src = (
+        "[server]\n"
+        "port = 8080\t\t# aligned\n"
+        "empty = # keep comment\n"
+        "items = a ; list comment\n"
+    )
+    cfg = ConfigUpdater(inline_comment_prefixes=("#", ";")).read_string(src)
+    cfg["server"]["port"].value = "9090"
+    cfg["server"]["empty"].value = ""
+    cfg["server"]["items"].set_values(["x", "y"])
+    assert str(cfg) == (
+        "[server]\n"
+        "port = 9090\t\t# aligned\n"
+        "empty = # keep comment\n"
+        "items = ; list comment\n"
+        "    x\n"
+        "    y\n"
+    )
+    copied = deepcopy(cfg["server"]["port"])
+    assert copied.raw_comment == "\t\t# aligned"
+    copied.raw_comment = " # updated"
+    assert str(copied) == "port = 9090 # updated\n"
+
+
+def test_valueless_option_preserves_inline_comment():
+    src = "[flags]\nverbose ; enable logs\n"
+    cfg = ConfigUpdater(
+        allow_no_value=True, inline_comment_prefixes=(";",)
+    ).read_string(src)
+    cfg["flags"]["verbose"].value = "true"
+    assert str(cfg) == "[flags]\nverbose = true ; enable logs\n"
+    cfg["flags"]["verbose"].value = None
+    assert str(cfg) == "[flags]\nverbose ; enable logs\n"
