@@ -2,6 +2,14 @@
 Changelog
 =========
 
+Version 4.3 (unreleased)
+========================
+
+- Read the lines of a multi-line value that follow an unindented comment and a
+  blank line. They were missing from ``Option.value`` and stayed in the document
+  when the option was removed. Tabs and trailing spaces around value lines after a
+  blank line are stripped as ``ConfigParser`` does, PR #213
+
 Version 4.2
 ===========
 

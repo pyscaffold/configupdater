@@ -1736,6 +1736,60 @@ def test_comments_in_multiline_values():
     assert str(updater) == dedent(error_case_if_no_value)
 
 
+def test_blank_line_after_comment_in_multiline_value():
+    cfg = dedent(
+        """\
+        [options]
+        python_requires = >=3.11
+        install_requires =
+            requests
+
+        # only needed for the command line
+
+            click
+
+        # not part of the value
+
+        zip_safe = no
+        """
+    )
+    updater = ConfigUpdater()
+    updater.read_string(cfg)
+    assert str(updater) == cfg
+    options = updater["options"]
+    # As without the blank line, the comment is kept in the value
+    assert options["install_requires"].value == (
+        "\nrequests\n\n# only needed for the command line\n\nclick"
+    )
+
+    # No line of the value is left behind for the option before
+    del options["install_requires"]
+    assert str(updater) == dedent(
+        """\
+        [options]
+        python_requires = >=3.11
+
+        # not part of the value
+
+        zip_safe = no
+        """
+    )
+
+
+@pytest.mark.parametrize(
+    "value",
+    ["\n\tone\n\n\ttwo\n\tthree", "\n  one  \n\n  two  \n  three", "one\n\t\n\ttwo"],
+)
+def test_whitespace_in_multiline_value_after_blank_line(value):
+    cfg = f"[section]\nkey = {value}\n"
+    parser = ConfigParser()
+    parser.read_string(cfg)
+    updater = ConfigUpdater()
+    updater.read_string(cfg)
+    assert updater["section"]["key"].value == parser["section"]["key"]
+    assert str(updater) == cfg
+
+
 def test_modify_multiline_value():
     ml_value = """\
     [metadata]
