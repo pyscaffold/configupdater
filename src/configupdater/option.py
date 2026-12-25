@@ -66,6 +66,7 @@ class Option(Block):
         delimiter: str = "=",
         space_around_delimiters: bool | None = None,
         line: str | None = None,
+        raw_comment: str = "",
     ):
         super().__init__(container=container)
         self._key = key
@@ -76,6 +77,7 @@ class Option(Block):
         self._updated = False
         self._multiline_value_joined = False
         self._space_around_delimiters = space_around_delimiters
+        self._raw_comment = raw_comment
         if line:
             super().add_line(line)
         if value is not None:
@@ -126,15 +128,35 @@ class Option(Block):
         document = self._document()
         opts = getattr(document, "syntax_options", None) or {}
         value = self._value
+        raw_comment = self._raw_comment
 
         if value is None:
             if document is None or opts.get("allow_no_value"):
-                return f"{self._key}\n"
+                return f"{self._key}{raw_comment}\n"
             NoneValueDisallowed.warn(self._key)
             return ""
 
         delim = self._get_delim()
-        return f"{self._key}{delim}{value}\n"
+        value_str = str(value)
+        if "\n" in value_str:
+            first_line, rest = value_str.split("\n", 1)
+            if (
+                first_line == ""
+                and raw_comment
+                and delim.endswith(" ")
+                and raw_comment.startswith(" ")
+            ):
+                delim = delim.rstrip(" ")
+            return f"{self._key}{delim}{first_line}{raw_comment}\n{rest}\n"
+
+        if (
+            value_str == ""
+            and raw_comment
+            and delim.endswith(" ")
+            and raw_comment.startswith(" ")
+        ):
+            delim = delim.rstrip(" ")
+        return f"{self._key}{delim}{value_str}{raw_comment}\n"
 
     def __repr__(self) -> str:
         return f"<Option: {self._key} = {self.value!r}>"
@@ -148,6 +170,7 @@ class Option(Block):
             container=None,
             delimiter=self._delimiter,
             space_around_delimiters=self._space_around_delimiters,
+            raw_comment=self._raw_comment,
         )
 
     def _document(self) -> Document | None:
@@ -182,6 +205,33 @@ class Option(Block):
             return
         self._join_multiline_value()
         self._key = value
+        self._updated = True
+
+    @property
+    def raw_comment(self) -> str:
+        """Raw inline comment (including leading whitespace and comment mark)."""
+        return self._raw_comment
+
+    @raw_comment.setter
+    def raw_comment(self, value: str) -> None:
+        if self._lines and not self._updated:
+            first = self._lines[0]
+            if first.endswith("\r\n"):
+                line_ending = "\r\n"
+                body = first[:-2]
+            elif first.endswith("\n"):
+                line_ending = "\n"
+                body = first[:-1]
+            else:
+                line_ending = ""
+                body = first
+            if self._raw_comment and body.endswith(self._raw_comment):
+                body = body[: -len(self._raw_comment)]
+            self._lines[0] = f"{body}{value}{line_ending}"
+            self._raw_comment = value
+            return
+        self._join_multiline_value()
+        self._raw_comment = value
         self._updated = True
 
     @property
