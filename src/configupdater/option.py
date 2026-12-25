@@ -214,6 +214,23 @@ class Option(Block):
 
     @raw_comment.setter
     def raw_comment(self, value: str) -> None:
+        if self._lines and not self._updated:
+            first = self._lines[0]
+            if first.endswith("\r\n"):
+                line_ending = "\r\n"
+                body = first[:-2]
+            elif first.endswith("\n"):
+                line_ending = "\n"
+                body = first[:-1]
+            else:
+                line_ending = ""
+                body = first
+            if self._raw_comment and body.endswith(self._raw_comment):
+                body = body[: -len(self._raw_comment)]
+            self._lines[0] = f"{body}{value}{line_ending}"
+            self._raw_comment = value
+            return
+        self._join_multiline_value()
         self._raw_comment = value
         self._updated = True
 
