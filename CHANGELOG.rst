@@ -7,7 +7,9 @@ Version 4.3 (unreleased)
 
 - Keep lines that hold only an inline comment, such as an indented ``# comment``
   with ``inline_comment_prefixes=("#",)``, when reading. Before, these lines were
-  dropped, so ``str(updater)`` and ``update_file()`` lost them, PR #206
+  dropped, so ``str(updater)`` and ``update_file()`` lost them. In a multi-line
+  value, they are part of ``Option.value``, as without ``inline_comment_prefixes``,
+  PR #206
 - Read the lines of a multi-line value that follow an unindented comment and a
   blank line. They were missing from ``Option.value`` and stayed in the document
   when the option was removed. Tabs and trailing spaces around value lines after a
