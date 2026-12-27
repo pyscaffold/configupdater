@@ -371,7 +371,12 @@ class Parser:
         self._document.append(new_section)
 
     def _add_option(
-        self, key: str, vi: str | None, value: str | None, line: str
+        self,
+        key: str,
+        vi: str | None,
+        value: str | None,
+        line: str,
+        raw_comment: str = "",
     ) -> None:
         if not isinstance(self._last_block, Section):  # pragma: no cover
             msg = f"{self._last_block!r} should be Section"
@@ -386,6 +391,7 @@ class Parser:
             container=self._last_block,
             space_around_delimiters=self._space_around_delimiters,
             line=line,
+            raw_comment=raw_comment,
         )
         # Initially add the value as further lines might follow
         entry.add_value(value)
@@ -567,7 +573,14 @@ class Parser:
                         else:
                             # valueless option handling
                             cursect[optname] = None
-                        self._add_option(optname, vi, optval, line)  # HOOK
+                        raw_comment = (
+                            line[len(line[:comment_start].rstrip()) :].rstrip("\r\n")
+                            if comment_start is not None
+                            else ""
+                        )
+                        self._add_option(
+                            optname, vi, optval, line, raw_comment=raw_comment
+                        )  # HOOK
                     else:
                         # a non-fatal parsing error occurred. set up the
                         # exception but keep going. the exception will be

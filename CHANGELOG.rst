@@ -33,6 +33,10 @@ Version 4.3 (unreleased)
   macOS keeps its CRLF line endings and an update without changes leaves the file
   byte for byte the same. A file without a line separator, or with mixed separators,
   is written with the platform default as before, PR #209
+- Keep the inline comment of an option, such as ``port = 8080 ; comment`` with
+  ``inline_comment_prefixes=(";",)``, when its value is changed. The new property
+  ``Option.raw_comment`` reads and changes this comment, like
+  ``Section.raw_comment``, issue #211, PR #212
 
 Version 4.2
 ===========
