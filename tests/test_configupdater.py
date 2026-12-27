@@ -1616,6 +1616,13 @@ def test_indented_comment():
         ("  # note\n[s]\na = 1\n", {}),
         # Raised ParsingError
         ("[s]\n    // note\n    a = 1\n", {"comment_prefixes": ("//",)}),
+        (
+            "[s]\na\n    // note\nb = 1\n",
+            {"allow_no_value": True, "comment_prefixes": ("//",)},
+        ),
+        # Made the comment and `b` a part of the value of `a`
+        ("[s]\na =\n  # note\n  b = 1\n", {"empty_lines_in_values": False}),
+        ("[s]\na = 1\n  # note\nb = 1\n", {"empty_lines_in_values": False}),
     ],
 )
 def test_indented_comment_like_configparser(cfg, options):
@@ -1624,6 +1631,13 @@ def test_indented_comment_like_configparser(cfg, options):
     updater = ConfigUpdater(**options).read_string(cfg)
     assert updater.to_dict() == {s: dict(parser[s]) for s in parser.sections()}
     assert str(updater) == cfg
+
+
+def test_comment_ends_value_without_empty_lines_in_values():
+    cfg = "[s]\na =\n  1\n  # note\n  2\n"
+    for parser in (ConfigParser, ConfigUpdater):
+        with pytest.raises(ParsingError, match=r"\[line +5\]"):
+            parser(empty_lines_in_values=False).read_string(cfg)
 
 
 test24_cfg_in = """

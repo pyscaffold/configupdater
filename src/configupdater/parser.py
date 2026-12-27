@@ -474,8 +474,15 @@ class Parser:
                         comment_start = min(comment_start, index)
                 inline_prefixes = next_prefixes
             # strip full line comments, but unlike configparser
-            # keep the indented ones in multi-line options as part of the value
-            in_value = optname and len(line) - len(line.lstrip()) > indent_level
+            # keep the indented ones in multi-line options as part of the value,
+            # unless they end the value or there is none
+            in_value = (
+                self._empty_lines_in_values
+                and cursect is not None
+                and optname
+                and cursect[optname] is not None
+                and len(line) - len(line.lstrip()) > indent_level
+            )
             for prefix in self._comment_prefixes:
                 if line.strip().startswith(prefix) and not in_value:
                     comment_start = 0
@@ -515,12 +522,6 @@ class Parser:
                 if values is not None:
                     values.append(value)
                     self._add_option_line(line)  # HOOK
-                elif (
-                    first_nonspace is not None
-                    and first_nonspace.group(0) in self._comment_prefixes
-                ):
-                    # an indented comment can't continue an option without value
-                    self._add_comment(line)  # HOOK
                 else:
                     # ConfigParser raises MultilineContinuationError (Python 3.13+)
                     e = self._handle_error(e, fpname, lineno, line)

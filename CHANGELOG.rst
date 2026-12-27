@@ -23,7 +23,12 @@ Version 4.3 (unreleased)
   value is read as a comment, as ConfigParser does. Before, it was read as a
   continuation of the option, and its ``value`` and ``to_dict()`` raised a
   ``TypeError``. Another indented line after such an option raises a
-  ``ParsingError`` when reading, as ConfigParser does since Python 3.13, PR #207
+  ``ParsingError`` when reading, as ConfigParser does since Python 3.13, PR #207,
+  PR #216
+- With ``empty_lines_in_values=False``, an indented comment ends the value before it,
+  as in ConfigParser. Before, the comment and the lines after it, even an indented
+  option, became part of the value. Files that continue a value after such a comment
+  now raise ``ParsingError`` when they are read, not only when they are saved, PR #216
 - Keep a copied or moved option or section without a trailing newline separate
   from the following block. Otherwise the next option or section header could
   become part of the preceding value when saving (follow-up to issue #126),
