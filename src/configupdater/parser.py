@@ -36,7 +36,7 @@ import io
 import os
 import re
 import sys
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from configparser import (
     DuplicateOptionError,
     DuplicateSectionError,
@@ -45,10 +45,11 @@ from configparser import (
     NoSectionError,
     ParsingError,
 )
+from itertools import islice, takewhile
 from types import MappingProxyType as ReadOnlyMapping
 from typing import Any, TypeVar, cast, overload
 
-from .block import Comment, Space
+from .block import Block, Comment, Space
 from .document import ConfigContent, Document
 from .option import Option
 from .section import Section
@@ -445,14 +446,18 @@ class Parser:
                     if index == 0 or (index > 0 and line[index - 1].isspace()):
                         comment_start = min(comment_start, index)
                 inline_prefixes = next_prefixes
-            # strip full line comments
+            # strip full line comments, but unlike configparser
+            # keep the indented ones in multi-line options as part of the value
+            in_value = optname and len(line) - len(line.lstrip()) > indent_level
             for prefix in self._comment_prefixes:
-                # configparser would do line.strip() here,
-                # we do rstrip() to allow comments in multi-line options
-                if line.rstrip().startswith(prefix):
+                if line.strip().startswith(prefix) and not in_value:
                     comment_start = 0
                     self._add_comment(line)  # HOOK
                     break
+            else:
+                # a line holding only an inline comment, e.g. an indented one
+                if comment_start != sys.maxsize and not line[:comment_start].strip():
+                    self._add_comment(line)  # HOOK
             if comment_start == sys.maxsize:
                 comment_start = None
             value = line[:comment_start].strip()
@@ -542,12 +547,6 @@ class Parser:
                             # valueless option handling
                             cursect[optname] = None
                         self._add_option(optname, vi, optval, line)  # HOOK
-                    # handle indented comment
-                    elif (
-                        first_nonspace is not None
-                        and first_nonspace.group(0) in self._comment_prefixes
-                    ):
-                        self._add_comment(line)  # HOOK
                     else:
                         # a non-fatal parsing error occurred. set up the
                         # exception but keep going. the exception will be
@@ -573,16 +572,26 @@ class Parser:
     def _check_values_with_blank_lines(self) -> None:
         for section in self._document.section_blocks():
             for option in section.option_blocks():
-                next_block = option.next_block
-                # check if space is part of a multi-line value with blank lines
-                if isinstance(next_block, Space) and "".join(next_block.lines).strip():
-                    self._merge_option_with_space(option, next_block)
+                # Value lines after a blank line are in space blocks, which may be
+                # separated by unindented comments
+                following = islice(section.structure, option.container_idx + 1, None)
+                blocks = list(takewhile(lambda b: not isinstance(b, Option), following))
+                while blocks and not self._has_value_line(blocks[-1]):
+                    blocks.pop()
+                if blocks:
+                    self._merge_option_with_blocks(option, blocks)
 
-    def _merge_option_with_space(self, option: Option, space: Space) -> None:
+    def _has_value_line(self, block: Block) -> bool:
+        return isinstance(block, Space) and bool("".join(block.lines).strip())
+
+    def _merge_option_with_blocks(
+        self, option: Option, blocks: Sequence[Block]
+    ) -> None:
+        *inner_blocks, space = blocks
+        value_lines = [line for block in inner_blocks for line in block.detach().lines]
         last_val_idx = max(i for i, line in enumerate(space.lines) if line.strip())
-        value_lines = space.lines[: last_val_idx + 1]
-        merge_vals = "".join(line.lstrip(" ") for line in value_lines)
-        option._values.append(merge_vals)
-        option._multiline_value_joined = False
-        option.lines.extend(space.lines[: last_val_idx + 1])
+        value_lines.extend(space.lines[: last_val_idx + 1])
         del space.lines[: last_val_idx + 1]
+        option._values.append("\n".join(line.strip() for line in value_lines))
+        option._multiline_value_joined = False
+        option.lines.extend(value_lines)
