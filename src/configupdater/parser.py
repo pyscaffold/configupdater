@@ -446,11 +446,11 @@ class Parser:
                     if index == 0 or (index > 0 and line[index - 1].isspace()):
                         comment_start = min(comment_start, index)
                 inline_prefixes = next_prefixes
-            # strip full line comments
+            # strip full line comments, but unlike configparser
+            # keep the indented ones in multi-line options as part of the value
+            in_value = optname and len(line) - len(line.lstrip()) > indent_level
             for prefix in self._comment_prefixes:
-                # configparser would do line.strip() here,
-                # we do rstrip() to allow comments in multi-line options
-                if line.rstrip().startswith(prefix):
+                if line.strip().startswith(prefix) and not in_value:
                     comment_start = 0
                     self._add_comment(line)  # HOOK
                     break
@@ -536,12 +536,6 @@ class Parser:
                             # valueless option handling
                             cursect[optname] = []  # None in Configparser
                         self._add_option(optname, vi, optval, line)  # HOOK
-                    # handle indented comment
-                    elif (
-                        first_nonspace is not None
-                        and first_nonspace.group(0) in self._comment_prefixes
-                    ):
-                        self._add_comment(line)  # HOOK
                     else:
                         # a non-fatal parsing error occurred. set up the
                         # exception but keep going. the exception will be

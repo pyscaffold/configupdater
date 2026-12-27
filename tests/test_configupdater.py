@@ -1476,6 +1476,28 @@ def test_indented_comment():
     assert str(updater) == test23_cfg_in
 
 
+@pytest.mark.parametrize(
+    ("cfg", "options"),
+    [
+        # Raised DuplicateOptionError for the option "# see"
+        ("[s]\n  # see: a\n  # see: b\na = 1\n[t]\n  # see: c\nb = 1\n", {}),
+        # Made `b` a part of the value of `a`
+        ("[s]\n    a = 1\n  # note\n    b = 1\n", {}),
+        ("[s]\n  a = 1\n  # note\n    b = 1\n", {"empty_lines_in_values": False}),
+        # Raised MissingSectionHeaderError
+        ("  # note\n[s]\na = 1\n", {}),
+        # Raised ParsingError
+        ("[s]\n    // note\n    a = 1\n", {"comment_prefixes": ("//",)}),
+    ],
+)
+def test_indented_comment_like_configparser(cfg, options):
+    parser = ConfigParser(**options)
+    parser.read_string(cfg)
+    updater = ConfigUpdater(**options).read_string(cfg)
+    assert updater.to_dict() == {s: dict(parser[s]) for s in parser.sections()}
+    assert str(updater) == cfg
+
+
 test24_cfg_in = """
 [sec1]
 key1 = val1
