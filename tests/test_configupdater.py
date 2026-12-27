@@ -1110,6 +1110,24 @@ def test_inline_comments():
     assert updater["section"]["key"].value == "value"
 
 
+@pytest.mark.parametrize(
+    ("cfg", "inline_comment_prefixes"),
+    [
+        ("  # indented comment\n[section]\nkey = value\n", ("#",)),
+        ("[section]\n  # indented comment\nkey = value\n", ("#",)),
+        ("[section]\nkey = value\n  ; indented comment\nother = 1\n", ("#", ";")),
+        ("[section]\n// inline-only prefix\nkey = value\n", ("//",)),
+    ],
+)
+def test_lines_with_only_an_inline_comment_are_kept(cfg, inline_comment_prefixes):
+    updater = ConfigUpdater(inline_comment_prefixes=inline_comment_prefixes)
+    updater.read_string(cfg)
+    assert str(updater) == cfg
+    parser = ConfigParser(inline_comment_prefixes=inline_comment_prefixes)
+    parser.read_string(cfg)
+    assert updater.to_dict() == {s: dict(parser[s]) for s in parser.sections()}
+
+
 test9_dup_section = """
 [section]
 key = value
@@ -1182,6 +1200,30 @@ def test_no_value():
     updater = ConfigUpdater(allow_no_value=True)
     updater.read_string(test11_no_values)
     assert updater["section"]["key"].value is None
+
+
+@pytest.mark.parametrize(
+    "cfg",
+    [
+        "[section]\nkey\n    # comment\nother = 1\n",
+        "[section]\nkey\n# comment\n    # comment\n",
+        "[section]\nkey\n\n    ; comment\n",
+    ],
+)
+def test_no_value_followed_by_indented_comment(cfg):
+    parser = ConfigParser(allow_no_value=True)
+    parser.read_string(cfg)
+    updater = ConfigUpdater(allow_no_value=True)
+    updater.read_string(cfg)
+    assert str(updater) == cfg
+    assert updater["section"]["key"].value is None
+    assert updater.to_dict() == {s: dict(parser[s]) for s in parser.sections()}
+
+
+def test_no_value_continued_by_indented_line():
+    updater = ConfigUpdater(allow_no_value=True)
+    with pytest.raises(ParsingError, match=r"\[line +3\]"):
+        updater.read_string("[section]\nkey\n    value\n")
 
 
 def test_eq(setup_cfg_path):
@@ -1550,6 +1592,28 @@ def test_indented_comment():
     assert str(updater) == test23_cfg_in
 
 
+@pytest.mark.parametrize(
+    ("cfg", "options"),
+    [
+        # Raised DuplicateOptionError for the option "# see"
+        ("[s]\n  # see: a\n  # see: b\na = 1\n[t]\n  # see: c\nb = 1\n", {}),
+        # Made `b` a part of the value of `a`
+        ("[s]\n    a = 1\n  # note\n    b = 1\n", {}),
+        ("[s]\n  a = 1\n  # note\n    b = 1\n", {"empty_lines_in_values": False}),
+        # Raised MissingSectionHeaderError
+        ("  # note\n[s]\na = 1\n", {}),
+        # Raised ParsingError
+        ("[s]\n    // note\n    a = 1\n", {"comment_prefixes": ("//",)}),
+    ],
+)
+def test_indented_comment_like_configparser(cfg, options):
+    parser = ConfigParser(**options)
+    parser.read_string(cfg)
+    updater = ConfigUpdater(**options).read_string(cfg)
+    assert updater.to_dict() == {s: dict(parser[s]) for s in parser.sections()}
+    assert str(updater) == cfg
+
+
 test24_cfg_in = """
 [sec1]
 key1 = val1
@@ -1826,6 +1890,88 @@ def test_comments_in_multiline_values():
     parser.read_string(dedent(error_case_if_no_value))
     updater.read_string(dedent(error_case_if_no_value))
     assert str(updater) == dedent(error_case_if_no_value)
+
+
+def test_blank_line_after_comment_in_multiline_value():
+    cfg = dedent(
+        """\
+        [options]
+        python_requires = >=3.11
+        install_requires =
+            requests
+
+        # only needed for the command line
+
+            click
+
+        # not part of the value
+
+        zip_safe = no
+        """
+    )
+    updater = ConfigUpdater()
+    updater.read_string(cfg)
+    assert str(updater) == cfg
+    options = updater["options"]
+    # As without the blank line, the comment is kept in the value
+    assert options["install_requires"].value == (
+        "\nrequests\n\n# only needed for the command line\n\nclick"
+    )
+
+    # No line of the value is left behind for the option before
+    del options["install_requires"]
+    assert str(updater) == dedent(
+        """\
+        [options]
+        python_requires = >=3.11
+
+        # not part of the value
+
+        zip_safe = no
+        """
+    )
+
+
+@pytest.mark.parametrize("inline_comment_prefixes", [None, ("#",)])
+def test_blank_line_after_indented_comment_in_multiline_value(inline_comment_prefixes):
+    cfg = dedent(
+        """\
+        [options]
+        python_requires = >=3.11
+        install_requires =
+            requests
+            # only needed for the command line
+
+            click
+        zip_safe = no
+        """
+    )
+    updater = ConfigUpdater(inline_comment_prefixes=inline_comment_prefixes)
+    updater.read_string(cfg)
+    assert str(updater) == cfg
+    options = updater["options"]
+    # The comment is kept in the value with and without inline comments
+    assert options["install_requires"].value == (
+        "\nrequests\n# only needed for the command line\n\nclick"
+    )
+
+    # No line of the value is left behind for the option before
+    del options["install_requires"]
+    assert str(updater) == "[options]\npython_requires = >=3.11\nzip_safe = no\n"
+
+
+@pytest.mark.parametrize(
+    "value",
+    ["\n\tone\n\n\ttwo\n\tthree", "\n  one  \n\n  two  \n  three", "one\n\t\n\ttwo"],
+)
+def test_whitespace_in_multiline_value_after_blank_line(value):
+    cfg = f"[section]\nkey = {value}\n"
+    parser = ConfigParser()
+    parser.read_string(cfg)
+    updater = ConfigUpdater()
+    updater.read_string(cfg)
+    assert updater["section"]["key"].value == parser["section"]["key"]
+    assert str(updater) == cfg
 
 
 def test_modify_multiline_value():
@@ -2314,3 +2460,50 @@ def test_replacing_section_with_copy_of_another_section_like_configparser():
     assert updater["t"] is original_t
     assert copied.container is updater
     assert updater.validate_format()
+
+
+@pytest.mark.parametrize("ending", ["", "\n", "\r\n"])
+@pytest.mark.parametrize("suffix", ["", "b=keep\n", "# note\n", "\n", "[t]\nc=other\n"])
+def test_replace_option_from_another_file(ending, suffix):
+    source = ConfigUpdater().read_string("[s]\na=new" + ending)
+    target = ConfigUpdater().read_string("[s]\na=old\n" + suffix)
+    replacement = copy.deepcopy(source["s"]["a"])
+    target["s"]["a"] = replacement
+
+    output = StringIO()
+    target.write(output)
+    separator = "\n" if suffix and not ending else ""
+    assert output.getvalue() == "[s]\na=new" + ending + separator + suffix
+    assert str(replacement) == "a=new" + ending
+    parser = ConfigParser()
+    parser.read_string(output.getvalue())
+    assert {s: dict(parser[s]) for s in parser.sections()} == target.to_dict()
+
+
+@pytest.mark.parametrize("replace", [False, True])
+def test_insert_section_from_file_without_trailing_newline(replace):
+    source = ConfigUpdater().read_string("[s]\na=new")
+    target = ConfigUpdater().read_string(
+        ("[s]\na=old\n" if replace else "") + "[t]\nb=2\n"
+    )
+    section = source.pop("s")
+    if replace:
+        target["s"] = section
+    else:
+        target["t"].add_before.section(section)
+
+    output = StringIO()
+    target.write(output)
+    assert output.getvalue() == "[s]\na=new\n[t]\nb=2\n"
+    assert str(section) == "[s]\na=new"
+    parser = ConfigParser()
+    parser.read_string(output.getvalue())
+    assert {s: dict(parser[s]) for s in parser.sections()} == target.to_dict()
+
+
+def test_copy_keeps_inserted_line_ending_and_explicit_blank_line():
+    updater = ConfigUpdater().read_string("[s]\na=1")
+    updater["s"]["a"].add_after.space().option("b", "2")
+    copied = copy.deepcopy(updater)
+    assert isinstance(copied["s"]["a"].next_block, Space)
+    assert str(copied) == "[s]\na=1\n\nb = 2\n"

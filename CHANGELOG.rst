@@ -2,6 +2,33 @@
 Changelog
 =========
 
+Version 4.3 (unreleased)
+========================
+
+- Keep lines that hold only an inline comment, such as an indented ``# comment``
+  with ``inline_comment_prefixes=("#",)``, when reading. Before, these lines were
+  dropped, so ``str(updater)`` and ``update_file()`` lost them. In a multi-line
+  value, they are part of ``Option.value``, as without ``inline_comment_prefixes``,
+  PR #206
+- Read the lines of a multi-line value that follow an unindented comment and a
+  blank line. They were missing from ``Option.value`` and stayed in the document
+  when the option was removed. Tabs and trailing spaces around value lines after a
+  blank line are stripped as ``ConfigParser`` does, PR #213
+- An indented comment outside of a value is always read as a comment, as ConfigParser
+  does. Before, ``# see: the docs`` became an option, and a comment indented less than
+  the options around it made the next option part of the previous value. Files with a
+  line without a delimiter below such a comment now raise ``ParsingError`` when they
+  are read, not only when they are saved, PR #214
+- With ``allow_no_value=True``, an indented comment after an option without a
+  value is read as a comment, as ConfigParser does. Before, it was read as a
+  continuation of the option, and its ``value`` and ``to_dict()`` raised a
+  ``TypeError``. Another indented line after such an option raises a
+  ``ParsingError`` when reading, as ConfigParser does since Python 3.13, PR #207
+- Keep a copied or moved option or section without a trailing newline separate
+  from the following block. Otherwise the next option or section header could
+  become part of the preceding value when saving (follow-up to issue #126),
+  PR #208
+
 Version 4.2
 ===========
 
