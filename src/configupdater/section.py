@@ -129,9 +129,7 @@ class Section(Block, Container[Content], MutableMapping[str, Option]):
                 s += "\n"
         else:
             s = f"[{self._name}]{self.raw_comment}\n"
-        for entry in self._structure:
-            s += str(entry)
-        return s
+        return s + self._render_blocks()
 
     def __repr__(self) -> str:
         return f"<Section: {self.name!r} {super()._repr_blocks()}>"

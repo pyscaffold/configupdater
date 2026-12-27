@@ -24,6 +24,10 @@ Version 4.3 (unreleased)
   continuation of the option, and its ``value`` and ``to_dict()`` raised a
   ``TypeError``. Another indented line after such an option raises a
   ``ParsingError`` when reading, as ConfigParser does since Python 3.13, PR #207
+- Keep a copied or moved option or section without a trailing newline separate
+  from the following block. Otherwise the next option or section header could
+  become part of the preceding value when saving (follow-up to issue #126),
+  PR #208
 
 Version 4.2
 ===========
