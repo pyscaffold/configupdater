@@ -19,6 +19,11 @@ Version 4.3 (unreleased)
   the options around it made the next option part of the previous value. Files with a
   line without a delimiter below such a comment now raise ``ParsingError`` when they
   are read, not only when they are saved, PR #214
+- With ``allow_no_value=True``, an indented comment after an option without a
+  value is read as a comment, as ConfigParser does. Before, it was read as a
+  continuation of the option, and its ``value`` and ``to_dict()`` raised a
+  ``TypeError``. Another indented line after such an option raises a
+  ``ParsingError`` when reading, as ConfigParser does since Python 3.13, PR #207
 
 Version 4.2
 ===========
