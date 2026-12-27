@@ -57,6 +57,11 @@ dev = [
     "tox-uv>=1.17",
 ]
 
+[tool.uv.dependency-groups]
+# docutils < 0.23.1 has known vulnerabilities. Only Sphinx >= 9.2 allows a newer one,
+# and it needs Python 3.13. Otherwise, uv.lock would contain old versions of both, too.
+docs = { requires-python = ">=3.13" }
+
 # ---- Build ----
 
 [tool.hatch.version]

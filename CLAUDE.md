@@ -143,7 +143,8 @@ the minimum was raised.
   referencing the issue (`issue #N`), or the PR (`PR #N`) if there is no issue.
 - `README.md` is the PyPI long description; `docs/usage.rst` is a separate, longer
   usage guide. The docs use Sphinx with the furo theme and are built on Read the Docs
-  (`.readthedocs.yaml`, installed with `uv sync --group docs`), where warnings fail
+  (`.readthedocs.yaml`, installed with `uv sync --group docs`, which needs
+  Python ≥ 3.13 because of Sphinx and docutils), where warnings fail
   the build; check with `uv run tox -e docs -- -W`.
 - The code examples in both are tested. In `docs/usage.rst` they are Sphinx
   `testcode`/`testoutput` blocks (hidden ones print the results the text shows),
