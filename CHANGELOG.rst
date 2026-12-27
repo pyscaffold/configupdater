@@ -28,6 +28,11 @@ Version 4.3 (unreleased)
   from the following block. Otherwise the next option or section header could
   become part of the preceding value when saving (follow-up to issue #126),
   PR #208
+- ``update_file()`` writes the file with the line separator it was read with,
+  instead of always using the platform default, so updating a CRLF file on Linux or
+  macOS keeps its CRLF line endings and an update without changes leaves the file
+  byte for byte the same. A file without a line separator, or with mixed separators,
+  is written with the platform default as before, PR #209
 
 Version 4.2
 ===========
@@ -84,12 +89,6 @@ Version 4.2
   options with the same spelling were duplicates, so such a file was read, but
   ``write()`` and ``update_file()`` refused to save it. Options keep the spelling of
   their keys as before, PR #204
-- ``update_file()`` writes the file with the line separator it was read with,
-  instead of always using the platform default, so updating a CRLF file on Linux or
-  macOS keeps its CRLF line endings and an update without changes leaves the file
-  byte for byte the same. The document itself is still LF, only the file is written
-  with the separator that was read. A file without a line separator, or with mixed
-  separators, is written with the platform default as before
 
 Version 4.1.1
 =============

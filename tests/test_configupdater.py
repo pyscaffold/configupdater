@@ -295,6 +295,18 @@ def test_update_file_after_read_file_without_translation(tmp_path, newline):
     assert file.read_bytes() == updated.encode("utf-8")
 
 
+def test_write_keeps_line_endings_of_document(tmp_path):
+    """Only `update_file` changes line endings, `write` leaves them as they are."""
+    file = tmp_path / "file.cfg"
+    original = NON_ASCII_CFG.replace("\n", "\r\n").encode("utf-8")
+    file.write_bytes(original)
+    with open(file, encoding="utf-8", newline="") as fp:
+        updater = ConfigUpdater().read_file(fp)
+    with open(file, "w", encoding="utf-8", newline="") as fp:
+        updater.write(fp)
+    assert file.read_bytes() == original
+
+
 def test_update_file_normalizes_a_carriage_return_in_a_value(tmp_path):
     file = tmp_path / "file.cfg"
     file.write_bytes(b"[s]\r\no = v\r\n")

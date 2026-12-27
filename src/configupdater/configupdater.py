@@ -188,27 +188,13 @@ class ConfigUpdater(Document):
         # TODO: For Python>=3.8 instead of TextIO we can define a Writeable protocol
         """Write a .cfg/.ini-format representation of the configuration state.
 
-        The text is written with LF line endings, like :meth:`ConfigParser.write`, and
-        the file object decides how the lines end, see :meth:`update_file`.
-
         Args:
             fp (file-like object): open file handle
             validate (bool): validate format before writing
         """
         if validate:
             self.validate_format()
-        fp.write(self._serialize())
-
-    def _serialize(self) -> str:
-        """The configuration as text with LF line endings.
-
-        The document is LF-only, except for text that reached it as it was: a stream
-        opened with ``newline=""``, a string given to :meth:`read_string` and a value
-        ending in ``"\r"`` all keep their carriage returns. Writing them with a line
-        separator that is not LF would double those carriage returns, so they are
-        normalised to LF first.
-        """
-        return str(self).replace("\r\n", "\n").replace("\r", "\n")
+        fp.write(str(self))
 
     def update_file(self, validate: bool = True) -> Self:
         """Update the read-in configuration file.
@@ -228,13 +214,18 @@ class ConfigUpdater(Document):
         if validate:  # validate BEFORE opening the file!
             self.validate_format()
         encoding = io.text_encoding(self._encoding)
+        # The document keeps the carriage returns of a string or of a stream opened with
+        # ``newline=""``. The stream below would double them, so normalize them first.
+        text = io.StringIO(newline="")
+        self.write(text, validate=False)
+        content = text.getvalue().replace("\r\n", "\n").replace("\r", "\n")
         with (
             io.BytesIO() as buffer,
             io.TextIOWrapper(
                 buffer, encoding=encoding, newline=self._newline
             ) as stream,
         ):
-            self.write(stream, validate=False)
+            stream.write(content)
             stream.flush()
             data = buffer.getvalue()
         with open(self._filename, "wb") as fb:
