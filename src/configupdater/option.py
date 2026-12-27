@@ -128,7 +128,12 @@ class Option(Block):
         document = self._document()
         opts = getattr(document, "syntax_options", None) or {}
         value = self._value
-        raw_comment = self._raw_comment
+        # Without its prefix in the document, the comment would become part of the value
+        prefixes = tuple(opts.get("inline_comment_prefixes") or ())
+        keep_comment = document is None or self._raw_comment.lstrip().startswith(
+            prefixes
+        )
+        raw_comment = self._raw_comment if keep_comment else ""
 
         if value is None:
             if document is None or opts.get("allow_no_value"):
@@ -209,7 +214,12 @@ class Option(Block):
 
     @property
     def raw_comment(self) -> str:
-        """Raw inline comment (including leading whitespace and comment mark)."""
+        """Raw inline comment (including leading whitespace and comment mark).
+
+        When the option is changed, the comment is kept only if its prefix is one of the
+        ``inline_comment_prefixes`` of the document. Otherwise, it would become part of
+        the value.
+        """
         return self._raw_comment
 
     @raw_comment.setter

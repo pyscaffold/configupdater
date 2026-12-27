@@ -339,3 +339,17 @@ def test_raw_comment_setter_preserves_unmodified_value_and_multiline():
     cfg2["jobs"]["workers"].raw_comment = " ; new"
     assert str(cfg2) == "[jobs]\nworkers = 8 ; new\n"
     assert cfg2["jobs"]["workers"].value == "8"
+
+
+@pytest.mark.parametrize("prefixes", [None, (";",)])
+def test_inline_comment_does_not_become_part_of_value_in_other_document(prefixes):
+    source = ConfigUpdater(inline_comment_prefixes=("#",))
+    source.read_string("[section]\nkey = 1 # comment\n")
+    target = ConfigUpdater(inline_comment_prefixes=prefixes)
+    target.read_string("[section]\nother = 1\n")
+    target["section"].add_option(deepcopy(source["section"]["key"]))
+    target["section"]["key"].value = "2"
+    assert str(target) == "[section]\nother = 1\nkey = 2\n"
+    parser = ConfigParser(inline_comment_prefixes=prefixes)
+    parser.read_string(str(target))
+    assert parser["section"]["key"] == "2"
