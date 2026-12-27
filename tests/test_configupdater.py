@@ -1110,6 +1110,30 @@ def test_no_value():
     assert updater["section"]["key"].value is None
 
 
+@pytest.mark.parametrize(
+    "cfg",
+    [
+        "[section]\nkey\n    # comment\nother = 1\n",
+        "[section]\nkey\n# comment\n    # comment\n",
+        "[section]\nkey\n\n    ; comment\n",
+    ],
+)
+def test_no_value_followed_by_indented_comment(cfg):
+    parser = ConfigParser(allow_no_value=True)
+    parser.read_string(cfg)
+    updater = ConfigUpdater(allow_no_value=True)
+    updater.read_string(cfg)
+    assert str(updater) == cfg
+    assert updater["section"]["key"].value is None
+    assert updater.to_dict() == {s: dict(parser[s]) for s in parser.sections()}
+
+
+def test_no_value_continued_by_indented_line():
+    updater = ConfigUpdater(allow_no_value=True)
+    with pytest.raises(ParsingError, match=r"\[line +3\]"):
+        updater.read_string("[section]\nkey\n    value\n")
+
+
 def test_eq(setup_cfg_path):
     updater1 = ConfigUpdater()
     updater1.read(setup_cfg_path)
@@ -1476,6 +1500,28 @@ def test_indented_comment():
     assert str(updater) == test23_cfg_in
 
 
+@pytest.mark.parametrize(
+    ("cfg", "options"),
+    [
+        # Raised DuplicateOptionError for the option "# see"
+        ("[s]\n  # see: a\n  # see: b\na = 1\n[t]\n  # see: c\nb = 1\n", {}),
+        # Made `b` a part of the value of `a`
+        ("[s]\n    a = 1\n  # note\n    b = 1\n", {}),
+        ("[s]\n  a = 1\n  # note\n    b = 1\n", {"empty_lines_in_values": False}),
+        # Raised MissingSectionHeaderError
+        ("  # note\n[s]\na = 1\n", {}),
+        # Raised ParsingError
+        ("[s]\n    // note\n    a = 1\n", {"comment_prefixes": ("//",)}),
+    ],
+)
+def test_indented_comment_like_configparser(cfg, options):
+    parser = ConfigParser(**options)
+    parser.read_string(cfg)
+    updater = ConfigUpdater(**options).read_string(cfg)
+    assert updater.to_dict() == {s: dict(parser[s]) for s in parser.sections()}
+    assert str(updater) == cfg
+
+
 test24_cfg_in = """
 [sec1]
 key1 = val1
@@ -1792,6 +1838,34 @@ def test_blank_line_after_comment_in_multiline_value():
         zip_safe = no
         """
     )
+
+
+@pytest.mark.parametrize("inline_comment_prefixes", [None, ("#",)])
+def test_blank_line_after_indented_comment_in_multiline_value(inline_comment_prefixes):
+    cfg = dedent(
+        """\
+        [options]
+        python_requires = >=3.11
+        install_requires =
+            requests
+            # only needed for the command line
+
+            click
+        zip_safe = no
+        """
+    )
+    updater = ConfigUpdater(inline_comment_prefixes=inline_comment_prefixes)
+    updater.read_string(cfg)
+    assert str(updater) == cfg
+    options = updater["options"]
+    # The comment is kept in the value with and without inline comments
+    assert options["install_requires"].value == (
+        "\nrequests\n# only needed for the command line\n\nclick"
+    )
+
+    # No line of the value is left behind for the option before
+    del options["install_requires"]
+    assert str(updater) == "[options]\npython_requires = >=3.11\nzip_safe = no\n"
 
 
 @pytest.mark.parametrize(
