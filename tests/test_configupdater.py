@@ -1794,6 +1794,34 @@ def test_blank_line_after_comment_in_multiline_value():
     )
 
 
+@pytest.mark.parametrize("inline_comment_prefixes", [None, ("#",)])
+def test_blank_line_after_indented_comment_in_multiline_value(inline_comment_prefixes):
+    cfg = dedent(
+        """\
+        [options]
+        python_requires = >=3.11
+        install_requires =
+            requests
+            # only needed for the command line
+
+            click
+        zip_safe = no
+        """
+    )
+    updater = ConfigUpdater(inline_comment_prefixes=inline_comment_prefixes)
+    updater.read_string(cfg)
+    assert str(updater) == cfg
+    options = updater["options"]
+    # The comment is kept in the value with and without inline comments
+    assert options["install_requires"].value == (
+        "\nrequests\n# only needed for the command line\n\nclick"
+    )
+
+    # No line of the value is left behind for the option before
+    del options["install_requires"]
+    assert str(updater) == "[options]\npython_requires = >=3.11\nzip_safe = no\n"
+
+
 @pytest.mark.parametrize(
     "value",
     ["\n\tone\n\n\ttwo\n\tthree", "\n  one  \n\n  two  \n  three", "one\n\t\n\ttwo"],
