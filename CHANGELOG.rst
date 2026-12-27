@@ -2,6 +2,15 @@
 Changelog
 =========
 
+Version 4.3 (unreleased)
+========================
+
+- An indented comment outside of a value is always read as a comment, as ConfigParser
+  does. Before, ``# see: the docs`` became an option, and a comment indented less than
+  the options around it made the next option part of the previous value. Files with a
+  line without a delimiter below such a comment now raise ``ParsingError`` when they
+  are read, not only when they are saved, PR #214
+
 Version 4.2
 ===========
 
