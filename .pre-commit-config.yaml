@@ -19,14 +19,14 @@ repos:
     args: ['--fix=auto']  # replace 'auto' with 'lf' to enforce Linux/Mac line endings or 'crlf' for Windows
 
 - repo: https://github.com/astral-sh/ruff-pre-commit
-  rev: v0.17.3
+  rev: v0.17.6
   hooks:
     - id: ruff-check
       args: [--fix]
     - id: ruff-format
 
 - repo: https://github.com/asottile/blacken-docs
-  rev: 1.20.0
+  rev: 1.21.0
   hooks:
   - id: blacken-docs
     additional_dependencies: [black]
@@ -44,13 +44,13 @@ repos:
     additional_dependencies: ["validate-pyproject-schema-store[all]"]
 
 - repo: https://github.com/python-jsonschema/check-jsonschema
-  rev: 0.39.0
+  rev: 0.40.0
   hooks:
   - id: check-github-workflows
   - id: check-dependabot
   - id: check-readthedocs
 
 - repo: https://github.com/zizmorcore/zizmor-pre-commit
-  rev: v1.31.1
+  rev: v1.33.1
   hooks:
   - id: zizmor
