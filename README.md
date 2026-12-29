@@ -6,7 +6,7 @@
 |         |                                    |
 |---------|------------------------------------|
 | CI/CD   | [![Tests][Tests-image]][Tests-link] [![Coverage][Coverage-image]][Coverage-link] [![Publish Package][Publish-image]][Publish-link] [![GitHub Sponsors][sponsor-image]][sponsor-link]  |
-| Package | [![PyPI - Version][PyPI_ver-image]][PyPI_ver-link] [![Conda - Version][Conda-image]][Conda-link] [![PyPI - Downloads][PyPI_down-image]][PyPI_down-link] [![PyPI - Python Version][PyPI_py-image]][PyPI_py-link] |
+| Package | [![PyPI - Version][PyPI_ver-image]][PyPI_ver-link] [![PyPI - Downloads][PyPI_down-image]][PyPI_down-link] [![PyPI - Python Version][PyPI_py-image]][PyPI_py-link] |
 | Details | [![uv][uv-image]][uv-link] [![Linting - Ruff][ruff-image]][ruff-link] [![test - pytest][pytest-image]][pytest-link] [![Pre-Commit][precommit-image]][precommit-link] [![Types - Mypy][mypy-image]][mypy-link] [![License - MIT][MIT-image]][MIT-link] [![Docs - RTD][rtd-image]][rtd-link] |
 
 The sole purpose of [ConfigUpdater] is to easily
@@ -47,12 +47,6 @@ or add it to a project managed with [uv]:
 
 ```console
 uv add configupdater
-```
-
-or:
-
-```console
-conda install -c conda-forge configupdater
 ```
 
 Now we can simply do:
@@ -296,8 +290,6 @@ formatting that humans put into them.
 [Publish-link]: https://github.com/pyscaffold/configupdater/actions/workflows/publish-package.yml
 [PyPI_ver-image]:https://img.shields.io/pypi/v/configupdater.svg?logo=pypi&label=PyPI&logoColor=gold
 [PyPI_ver-link]: https://pypi.org/project/configupdater/
-[Conda-image]: https://img.shields.io/conda/vn/conda-forge/configupdater.svg?logo=Anaconda&label=Conda-Forge&logoColor=44A833
-[Conda-link]: https://anaconda.org/conda-forge/configupdater/
 [PyPI_down-image]: https://img.shields.io/pypi/dm/configupdater.svg?color=blue&label=Downloads&logo=pypi&logoColor=gold
 [PyPI_down-link]: https://clickpy.clickhouse.com/dashboard/configupdater
 [PyPI_py-image]: https://img.shields.io/pypi/pyversions/configupdater.svg?logo=python&label=Python&logoColor=gold
