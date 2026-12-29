@@ -37,7 +37,6 @@ Source = "https://github.com/pyscaffold/configupdater/"
 Issues = "https://github.com/pyscaffold/configupdater/issues"
 Changelog = "https://configupdater.readthedocs.io/en/latest/changelog.html"
 Download = "https://pypi.org/project/configupdater/#files"
-Conda-Forge = "https://anaconda.org/conda-forge/configupdater"
 
 [dependency-groups]
 test = [
