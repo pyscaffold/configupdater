@@ -353,3 +353,70 @@ def test_inline_comment_does_not_become_part_of_value_in_other_document(prefixes
     parser = ConfigParser(inline_comment_prefixes=prefixes)
     parser.read_string(str(target))
     assert parser["section"]["key"] == "2"
+
+
+INDENTED = "[core]\n    a = 1\n    b = 2\n    c = 3\n[other]\nkey = value\n"
+
+
+@pytest.mark.parametrize("cfg", [INDENTED, INDENTED.replace("    ", "\t")])
+@pytest.mark.parametrize("key", ["a", "b", "c"])
+def test_changed_option_keeps_indentation(cfg, key):
+    updater = ConfigUpdater().read_string(cfg)
+    line = next(line for line in cfg.splitlines() if line.strip().startswith(key))
+    updater["core"][key].value = "9"
+    assert str(updater) == cfg.replace(line, line[:-1] + "9")
+    parser = ConfigParser()
+    parser.read_string(str(updater))
+    assert {s: dict(parser[s]) for s in parser.sections()} == updater.to_dict()
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "expected"),
+    [
+        ({}, "    a =\n        x\n        y\n"),
+        ({"indent": "  "}, "    a =\n      x\n      y\n"),
+        ({"prepend_newline": False}, "    a = x\n        y\n"),
+    ],
+)
+def test_set_values_of_indented_option(kwargs, expected):
+    updater = ConfigUpdater().read_string(INDENTED)
+    updater["core"]["a"].set_values(["x", "y"], **kwargs)
+    assert str(updater) == INDENTED.replace("    a = 1\n", expected)
+    parser = ConfigParser()
+    parser.read_string(str(updater))
+    assert parser["core"]["a"].split() == ["x", "y"]
+    assert parser["core"]["b"] == "2"
+
+
+def test_indented_option_without_value():
+    updater = ConfigUpdater(allow_no_value=True).read_string(INDENTED)
+    updater["core"]["a"].value = None
+    assert str(updater) == INDENTED.replace("    a = 1\n", "    a\n")
+
+
+def test_copy_of_indented_section_keeps_indentation():
+    updater = ConfigUpdater().read_string(INDENTED)
+    updater["core"]["a"].value = "9"
+    section = deepcopy(updater["core"])
+    section.name = "copy"
+    updater.add_section(section)
+    copied = "[copy]\n    a = 9\n    b = 2\n    c = 3\n"
+    assert str(updater) == INDENTED.replace("a = 1", "a = 9") + copied
+
+
+def test_changed_option_moved_to_other_section_is_not_indented():
+    updater = ConfigUpdater().read_string(INDENTED)
+    option = updater["core"]["c"].detach()
+    option.value = "9"
+    updater["other"].add_option(option)
+    assert str(updater) == INDENTED.replace("    c = 3\n", "") + "c = 9\n"
+    assert ConfigUpdater().read_string(str(updater)).to_dict() == updater.to_dict()
+
+
+def test_replaced_option_keeps_indentation():
+    updater = ConfigUpdater().read_string(INDENTED)
+    updater["core"]["a"] = deepcopy(updater["core"]["a"])
+    assert str(updater) == INDENTED
+
+    updater["core"]["b"] = Option("b", "9")
+    assert str(updater) == INDENTED.replace("b = 2", "b = 9")
