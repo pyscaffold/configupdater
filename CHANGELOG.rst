@@ -8,7 +8,8 @@ Version 4.3.1 (unreleased)
 - Keep the indentation of an indented option when it is changed. Before, the option
   was written without it, so ``ConfigParser`` read the more indented options below it
   as part of its value, e.g. after changing the first option of a ``.gitmodules``
-  section. The ``indent`` of ``Option.set_values()`` is relative to the option
+  section. The ``indent`` of ``Option.set_values()`` is relative to the option,
+  PR #219
 
 Version 4.3
 ===========
