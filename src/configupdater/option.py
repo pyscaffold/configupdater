@@ -78,8 +78,10 @@ class Option(Block):
         self._multiline_value_joined = False
         self._space_around_delimiters = space_around_delimiters
         self._raw_comment = raw_comment
+        self._indentation = ""  # kept when the option is rendered after a change
         if line:
             super().add_line(line)
+            self._indentation = line[: len(line) - len(line.lstrip())]
         if value is not None:
             self._set_value(value)
 
@@ -125,6 +127,10 @@ class Option(Block):
         if not self.updated:
             return super().__str__()
 
+        # An option after this one with a larger indentation would become part of the
+        # value, so the indentation of the file has to be kept.
+        indentation = self._indentation
+        key = f"{indentation}{self._key}"
         document = self._document()
         opts = getattr(document, "syntax_options", None) or {}
         value = self._value
@@ -137,7 +143,7 @@ class Option(Block):
 
         if value is None:
             if document is None or opts.get("allow_no_value"):
-                return f"{self._key}{raw_comment}\n"
+                return f"{key}{raw_comment}\n"
             NoneValueDisallowed.warn(self._key)
             return ""
 
@@ -152,7 +158,8 @@ class Option(Block):
                 and raw_comment.startswith(" ")
             ):
                 delim = delim.rstrip(" ")
-            return f"{self._key}{delim}{first_line}{raw_comment}\n{rest}\n"
+            rest = rest.replace("\n", f"\n{indentation}")
+            return f"{key}{delim}{first_line}{raw_comment}\n{indentation}{rest}\n"
 
         if (
             value_str == ""
@@ -161,7 +168,7 @@ class Option(Block):
             and raw_comment.startswith(" ")
         ):
             delim = delim.rstrip(" ")
-        return f"{self._key}{delim}{value_str}{raw_comment}\n"
+        return f"{key}{delim}{value_str}{raw_comment}\n"
 
     def __repr__(self) -> str:
         return f"<Option: {self._key} = {self.value!r}>"
@@ -169,7 +176,7 @@ class Option(Block):
     def _instantiate_copy(self) -> Self:
         """Will be called by :meth:`Block.__deepcopy__`"""
         self._join_multiline_value()
-        return self.__class__(
+        clone = self.__class__(
             self._key,
             self._value,
             container=None,
@@ -177,6 +184,8 @@ class Option(Block):
             space_around_delimiters=self._space_around_delimiters,
             raw_comment=self._raw_comment,
         )
+        clone._indentation = self._indentation
+        return clone
 
     def _document(self) -> Document | None:
         if self._container is None:
@@ -310,9 +319,9 @@ class Option(Block):
         Args:
             values (iterable): sequence of values
             separator (str): separator for values, default: line separator
-            indent (optional str): indentation in case of a line separator.
-                By default (``None``), 4 spaces if ``prepend_newline`` is ``True``,
-                otherwise aligned with the start of the value.
+            indent (optional str): indentation in case of a line separator, relative
+                to the option. By default (``None``), 4 spaces if ``prepend_newline``
+                is ``True``, otherwise aligned with the start of the value.
             prepend_newline (bool): whether to start the value on a new line,
                 default True
         """

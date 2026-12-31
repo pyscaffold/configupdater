@@ -70,7 +70,11 @@ class Section(Block, Container[Content], MutableMapping[str, Option]):
         Args:
             entry (Option): key value pair as Option object
         """
+        moved = entry._container is not self
         entry.attach(self)
+        if moved:
+            # The indentation of another section can be wrong here
+            entry._indentation = ""
         self._ensure_newline_before(len(self._structure))
         self._structure.append(entry)
         return self
@@ -188,6 +192,7 @@ class Section(Block, Container[Content], MutableMapping[str, Option]):
                 if value is not curr_option:
                     idx = curr_option.container_idx
                     value.attach(self)
+                    value._indentation = curr_option._indentation
                     curr_option.detach()
                     self._structure.insert(idx, value)
             else:
