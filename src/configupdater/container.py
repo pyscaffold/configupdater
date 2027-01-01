@@ -86,6 +86,10 @@ class Container(Generic[T]):
         """
         from .block import Space
 
+        # Resolve negative indices before insertion so a chained builder
+        # advances from the actual position, even as the list grows.
+        if idx < 0:
+            idx = max(0, len(self._structure) + idx)
         idx = min(idx, len(self._structure))
         if idx > 0 and not str(self._structure[idx - 1]).endswith("\n"):
             space = Space(container=self)

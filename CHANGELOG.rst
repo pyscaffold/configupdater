@@ -2,6 +2,13 @@
 Changelog
 =========
 
+Version 4.3.1 (unreleased)
+==========================
+
+- Keep chained insertions in order when calling ``Section.insert_at`` with a
+  negative index. Previously, later blocks could appear before the first block
+  or elsewhere in the section, PR #220
+
 Version 4.3
 ===========
 
