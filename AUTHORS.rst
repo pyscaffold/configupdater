@@ -20,3 +20,4 @@ Contributors
 * tm-droid (GitHub)
 * JakeStabTavern (GitHub)
 * Boulea7 (GitHub)
+* laoyuansu (GitHub)

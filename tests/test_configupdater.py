@@ -1063,6 +1063,16 @@ def test_builder_insert_past_end_no_trailing_newline():
     assert str(updater) == "[s]\nkey = v\nnew = 1\n# note\n"
 
 
+@pytest.mark.parametrize("idx", [-1, -2, -10])
+def test_builder_chains_from_negative_index(idx):
+    updater = ConfigUpdater().read_string("[s]\na = 1\nb = 2")
+    updater["s"].insert_at(idx).option("new", "3").comment("note")
+
+    lines = ["a = 1\n", "b = 2"]
+    lines[idx:idx] = ["new = 3\n", "# note\n"]
+    assert str(updater) == "[s]\n" + "".join(lines)
+
+
 test6_cfg_out_overwritten = """
 [section0]
 key0 = 42
